@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import API from '../services/api';
+import API, { getCurrentUser } from '../services/api';
 
 const AuthContext = createContext();
 
@@ -9,40 +9,51 @@ const AuthProvider = ({ children }) => {
     const [token, setToken] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
 
+    const loadUserData = async (token) => {
+        try {
+            API.defaults.headers.common['x-auth-token'] = token;
+            const { data } = await getCurrentUser();
+            setUser(data);
+        } catch (error) {
+            console.error("Failed to load user data", error);
+            // This might happen if the token is expired, so we log out
+            logout();
+        }
+    };
+
     useEffect(() => {
-        const loadToken = async () => {
+        const loadState = async () => {
             const storedToken = await AsyncStorage.getItem('token');
             if (storedToken) {
                 setToken(storedToken);
-                API.defaults.headers.common['x-auth-token'] = storedToken;
-                // Here you might want to fetch user data
+                await loadUserData(storedToken);
             }
             setIsLoading(false);
         };
-        loadToken();
+        loadState();
     }, []);
 
     const login = async (userData) => {
         try {
             const { data } = await API.post('/auth/login', userData);
             setToken(data.token);
-            API.defaults.headers.common['x-auth-token'] = data.token;
             await AsyncStorage.setItem('token', data.token);
-            // Fetch user data if needed
+            await loadUserData(data.token);
         } catch (error) {
             console.error('Login failed', error);
-            // Handle error (e.g., show a message to the user)
+            throw error; // Re-throw to be handled by the component
         }
     };
 
     const logout = async () => {
+        setUser(null);
         setToken(null);
         delete API.defaults.headers.common['x-auth-token'];
         await AsyncStorage.removeItem('token');
     };
 
     return (
-        <AuthContext.Provider value={{ token, login, logout, isLoading }}>
+        <AuthContext.Provider value={{ user, token, login, logout, isLoading }}>
             {children}
         </AuthContext.Provider>
     );

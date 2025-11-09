@@ -13,6 +13,7 @@ const PORT = process.env.PORT || 5000;
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/menu', require('./routes/menu'));
 app.use('/api/meals', require('./routes/meals'));
+app.use('/api/admin', require('./routes/admin'));
 
 mongoose.connect(process.env.MONGO_URI).then(() => {
     console.log('MongoDB connected');
